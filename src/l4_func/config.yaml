@@ -1,0 +1,33 @@
+l4:
+  n_side: 21
+  um_per_deg: 20
+  deg_per_grid: 0.5
+
+input:
+  input_corr_scale: 1
+  a1: 1.493
+  sigma1: "${oc.eval: '${input.input_corr_scale} * 0.893 / ${l4.deg_per_grid}'}"
+  a2: 0.495
+  sigma2: "${oc.eval: '${input.input_corr_scale} * 1.587 / ${l4.deg_per_grid}'}"
+
+recurrent:
+  recurrent_scale: 1
+  kappa:
+    e: 0.1
+    i: 0.1
+  sigma1:
+    e: "${oc.eval: '5 * ${recurrent.recurrent_scale} / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
+    i: "${oc.eval: '145 / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
+  sigma2:
+    e: "${oc.eval: '25 * ${recurrent.recurrent_scale} / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
+    i: "${oc.eval: '110 / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
+  A:
+    e: 5.25
+    i: -5.5
+  arbor_sigma: 3.5 # degree
+
+train:
+  target_l2_norm: 1
+  learning_rate: 1.5e-4
+  steps: 8000
+  step_per_record: 200

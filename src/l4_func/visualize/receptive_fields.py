@@ -1,123 +1,58 @@
-import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.axes import Axes
-from matplotlib.figure import Figure
 from matplotlib.animation import FuncAnimation
+import numpy as np
 
 from src.l4_func.analysis.receptive_fields import calculate_receptive_field_fourier_power
 
 
-def make_receptive_field_mosaic(
-    w_thalamocortical_projection, # (L4_x, L4_y, Thal_x, Thal_y)
-    border_spacing = 2
-):
-    n_side = w_thalamocortical_projection.shape[0]
-    mosaic_size = n_side**2 + (n_side - 1) * border_spacing
-    mosaic_canvas = np.full((mosaic_size, mosaic_size), np.nan)
+def make_mosaic(w, gap=2):
+    """把 4D 权重 (L4_x, L4_y, Thal_x, Thal_y) 拼成 2D 大图，间隙用 NaN 留白。"""
+    nx, ny, tx, ty = w.shape
+    tiles = np.pad(w, ((0, 0), (0, 0), (0, gap), (0, gap)), constant_values=np.nan)
+    canvas = tiles.transpose(0, 2, 1, 3).reshape(nx * (tx + gap), ny * (ty + gap))
+    return canvas[:-gap, :-gap] if gap > 0 else canvas
 
-    tiles = np.pad(
-        w_thalamocortical_projection,
-        ((0, 0), (0, 0), (0, border_spacing), (0, border_spacing)),
-        mode="constant",
-        constant_values=np.nan
-    )
 
-    mosaic_canvas = tiles.transpose(0, 2, 1, 3).reshape(
-            n_side * (n_side + border_spacing),
-            n_side * (n_side + border_spacing),
-    )
+def plot_rf_mosaic(w, cmap="RdBu_r", vmin=None, vmax=None):
+    if vmin is None and vmax is None:
+        limit = float(np.max(np.abs(w)))
+        vmin, vmax = -limit, limit
 
-    return mosaic_canvas[
-        :n_side * (n_side + border_spacing) - border_spacing,
-        :n_side * (n_side + border_spacing) - border_spacing
-    ]
-
-def visualize_receptive_field_mosaic(
-    w_thalamocortical_projection,
-    *,
-    border_spacing = 2,
-    cmap = "RdBu_r",
-    vmin = None,
-    vmax = None,
-    ax = None
-):
-    mosaic_canvas = make_receptive_field_mosaic(w_thalamocortical_projection, border_spacing)
-
-    if ax is None:
-        fig, ax = plt.subplots(
-            figsize = (8, 8),
-            layout="constrained"
-        )
-    else:
-        fig = ax.figure
-
-    ax.imshow(
-        np.ma.masked_invalid(mosaic_canvas),
-        cmap=cmap,
-        vmin=vmin,
-        vmax=vmax,
-        origin="upper",
-        interpolation="nearest",
-        aspect="equal",
-    )
-
+    fig, ax = plt.subplots(figsize=(7, 7), layout="constrained")
+    ax.imshow(make_mosaic(w), cmap=cmap, vmin=vmin, vmax=vmax, interpolation="nearest")
     ax.axis("off")
-
     return fig, ax
 
 
-def visualize_receptive_field_fourier_power(
-    w_thalamocortical_projection,
-    * ,
-    corp_size = None,
-    ax = None
-):
-    power = calculate_receptive_field_fourier_power(
-        w_thalamocortical_projection,
-        crop_size
-    )
-    return visualize_receptive_field_mosaic(
-        power,
-        cmap = "magma",
-        vmin = 0,
-        ax = ax
-    )
+def plot_rf_fourier_power(w, crop_size=11):
+    power = calculate_receptive_field_fourier_power(w, crop_size)
+    return plot_rf_mosaic(power, cmap="magma", vmin=0)
 
-def visualize_receptive_field_evolution(
-    w_trace
-):
-    indices = w_trace.shape[-1]
-    limit = float(np.max(np.abs(w_trace)))
-    fig, ax = plt.subplots(1, indices, figsize=(5 * len(indices), 5), layout="constrained")
-    for i in np.arange(indices):
-        visualize_receptive_field_mosaic(
-            w_trace[..., i],
-            vmin=-limit,
-            vmax=limit,
-            ax=ax[i]
-        )
-    return fig, ax
 
-def animate_receptive_fields(
-    w_trace,
-    fps = 8
-):
-    indices = w_trace.shape[-1]
+def plot_rf_evolution(w_trace, n_panels=5, step_per_record=1):
+    idx = np.linspace(0, w_trace.shape[-1] - 1, n_panels, dtype=int)
     limit = float(np.max(np.abs(w_trace)))
-    fig, ax = visualize_receptive_field_mosaic(
-        w_trace[..., 0],
-        vmin=-limit,
-        vmax=limit
-    )
-    image = ax.images[0]
-    title = ax.set_title(f"Step {0}")
+
+    fig, axes = plt.subplots(1, len(idx), figsize=(4 * len(idx), 4), layout="constrained")
+    for ax, t in zip(np.atleast_1d(axes), idx):
+        ax.imshow(make_mosaic(w_trace[..., t]), cmap="RdBu_r", vmin=-limit, vmax=limit, interpolation="nearest")
+        ax.axis("off")
+        ax.set_title(f"Step {t * step_per_record}")
+
+    return fig, axes
+
+
+def animate_rf(w_trace, fps=8, step_per_record=1):
+    n_frames = w_trace.shape[-1]
+    limit = float(np.max(np.abs(w_trace)))
+
+    fig, ax = plot_rf_mosaic(w_trace[..., 0], vmin=-limit, vmax=limit)
+    im = ax.images[0]
+    ax.set_title("Step 0")
 
     def update(frame):
-        image.set_data(np.ma.masked_invalid(
-            make_receptive_field_mosaic(w_trace[..., frame])
-        ))
-        title.set_text(f"Step {frame}")
-        return image, title
+        im.set_data(make_mosaic(w_trace[..., frame]))
+        ax.set_title(f"Step {frame * step_per_record}")
 
-    animation = FuncAnimation(fig, update, frames=indices, interval=1000 / fps, blit=False)
-    return fig, animation
+    anim = FuncAnimation(fig, update, frames=n_frames, interval=1000 / fps)
+    return fig, anim

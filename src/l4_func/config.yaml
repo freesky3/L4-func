@@ -1,30 +1,30 @@
 l4:
   n_side: 21
-  um_per_deg: 20
-  deg_per_grid: 0.5
+  um_per_deg: 20 # physical distance along L4 that corresponds to one degree of visual angle
+  deg_per_grid: 0.5 # Defines the angular distance in visual space between two adjacent nodes in the discrete simulation grid
 
 input:
   input_corr_scale: 1
-  a1: 1.493
-  sigma1: "${oc.eval: '${input.input_corr_scale} * 0.893 / ${l4.deg_per_grid}'}"
-  a2: 0.495
-  sigma2: "${oc.eval: '${input.input_corr_scale} * 1.587 / ${l4.deg_per_grid}'}"
+  a_center: 1.493
+  sigma_center: "${oc.eval: '${input.input_corr_scale} * 0.893 / ${l4.deg_per_grid}'}"
+  a_surround: 0.495
+  sigma_surround: "${oc.eval: '${input.input_corr_scale} * 1.587 / ${l4.deg_per_grid}'}"
 
 recurrent:
   recurrent_scale: 1
   kappa:
     e: 0.1
     i: 0.1
-  sigma1:
+  sigma_narrow:
     e: "${oc.eval: '5 * ${recurrent.recurrent_scale} / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
-    i: "${oc.eval: '145 / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
-  sigma2:
-    e: "${oc.eval: '25 * ${recurrent.recurrent_scale} / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
+    i: "${oc.eval: '25 * ${recurrent.recurrent_scale} / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
+  sigma_broad:
+    e: "${oc.eval: '145 / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
     i: "${oc.eval: '110 / ${l4.um_per_deg} / ${l4.deg_per_grid}'}"
   A:
     e: 5.25
     i: -5.5
-  arbor_sigma: 3.5 # degree
+  arbor_sigma_degree: 3.5 # degree
 
 train:
   target_l2_norm: 1

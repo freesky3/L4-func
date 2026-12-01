@@ -1,15 +1,14 @@
 import numpy as np
 
-def calculate_receptive_field_fourier_power(
-    w_thalamocortical_projection: np.ndarray,
-    crop_size = None
-):
-    w_freq = np.fft.fft2(w_thalamocortical_projection, axes=(-2, -1))
-    power = np.abs(np.fft.fftshift(fourier, axes=(-2, -1))) ** 2
+
+def calculate_receptive_field_fourier_power(w, crop_size=None):
+    """计算每个 L4 神经元感受野的 2D 傅里叶功率谱，可选裁剪中心 crop_size × crop_size。"""
+    w_freq = np.fft.fft2(np.fft.ifftshift(w, axes=(-2, -1)), axes=(-2, -1))
+    power = np.abs(np.fft.fftshift(w_freq, axes=(-2, -1))) ** 2
 
     if crop_size is not None:
-        x, y = power.shape[-2:]
-        x0 = (x - crop_size) // 2
-        y0 = (y - crop_size) // 2
-        power = power[..., y0:y0 + crop_size, x0:x0 + crop_size]
+        h, w_dim = power.shape[-2:]
+        h0 = (h - crop_size) // 2
+        w0 = (w_dim - crop_size) // 2
+        power = power[..., h0 : h0 + crop_size, w0 : w0 + crop_size]
     return power
